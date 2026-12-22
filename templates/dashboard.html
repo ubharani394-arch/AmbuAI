@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}My Dashboard{% endblock %}{% block body %}
+<section class="sec"><div class="wrap"><h1>My dashboard</h1><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+<form id="pf" class="card"><h3>Medical profile</h3><div class="row"><label>Name<input name="name"></label><label>Phone<input name="phone"></label></div>
+<div class="row"><label>Blood group<select name="blood"><option value="">Select</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></label>
+<label>Emergency contact<input name="contact"></label></div><label>Allergies<input name="allergies"></label><label>Conditions<input name="conditions" placeholder="Diabetes, asthma..."></label>
+<div class="row"><label>Ayushman / ABHA ID<input name="abha"></label><label>Insurance<input name="insurance" placeholder="Provider and policy no."></label></div>
+<button class="btn">Save profile</button><span class="tag ok hide" id="saved">Saved</span><p class="mute" style="font-size:.85rem">Shared automatically when you press SOS.</p></form>
+<div class="card"><h3>Hospitals with most free beds</h3><div id="hl"></div><a href="/hospitals">All hospitals</a></div></div>
+<h2 style="margin-top:2rem">My ambulance requests</h2><div class="tw card"><table id="rt"></table></div></div></section>
+{% endblock %}{% block js %}<script>
+loadMe().then(u=>{if(!u)return location='/auth';if(u.role!='patient')return location='/admin';
+for(const k in u){if($('#pf')[k])$('#pf')[k].value=u[k]||''}});
+$('#pf').onsubmit=async e=>{e.preventDefault();await api('/api/me','POST',Object.fromEntries(new FormData(e.target)));$('#saved').classList.remove('hide')};
+api('/api/requests').then(r=>{$('#rt').innerHTML='<tr><th>#</th><th>Time</th><th>Type</th><th>Ambulance</th><th>Hospital</th><th>Status</th><th></th></tr>'+(r.map(x=>`<tr><td>${x.id}</td><td>${x.created}</td><td>${x.etype}${x.sos?' <span class="tag red">SOS</span>':''}</td><td>${x.amb}</td><td>${x.hosp}</td><td>${x.status}</td><td><a href="/track?id=${x.id}">Track</a></td></tr>`).join('')||'<tr><td colspan=7>No requests yet. <a href="/request">Request an ambulance</a>.</td></tr>')}).catch(()=>{});
+api('/api/hospitals').then(h=>{$('#hl').innerHTML=h.sort((a,b)=>b.beds-a.beds).slice(0,4).map(x=>`<p><b>${x.name}</b><br><span class="mute">${x.beds} beds &middot; ${x.icu} ICU</span></p>`).join('')});</script>{% endblock %}

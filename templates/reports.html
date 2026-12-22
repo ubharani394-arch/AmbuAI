@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Reports{% endblock %}{% block body %}
+<section class="sec"><div class="wrap"><h1>Reports and analytics</h1><div class="grid" id="k" style="margin-bottom:1.5rem"></div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))"><div class="card"><h3>Requests per day</h3><canvas id="c1"></canvas></div>
+<div class="card"><h3>Emergency types</h3><canvas id="c2"></canvas></div><div class="card"><h3>Request outcomes</h3><canvas id="c3"></canvas></div>
+<div class="card"><h3>Hospital capacity now</h3><canvas id="c4"></canvas></div></div></div></section>
+{% endblock %}{% block js %}<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script><script>
+const C=['#0a2540','#e11d48','#2563eb','#7bb6f5','#f59e0b','#16a34a','#6b7280'];
+api('/api/stats').then(s=>{$('#k').innerHTML=[['Total requests',s.total],['Average ETA (min)',s.avg_eta],['SOS alerts',s.sos],['Ambulances free',s.ambulances.Available||0]].map(([a,b])=>`<div class="card"><div class="kpi">${b}</div>${a}</div>`).join('');
+new Chart('c1',{type:'line',data:{labels:Object.keys(s.days),datasets:[{label:'Requests',data:Object.values(s.days),borderColor:'#e11d48',tension:.3}]}});
+new Chart('c2',{type:'doughnut',data:{labels:Object.keys(s.types),datasets:[{data:Object.values(s.types),backgroundColor:C}]}});
+new Chart('c3',{type:'bar',data:{labels:Object.keys(s.status),datasets:[{label:'Requests',data:Object.values(s.status),backgroundColor:C}]}});
+new Chart('c4',{type:'bar',data:{labels:s.hospitals.map(h=>h.name),datasets:[{label:'Beds free',data:s.hospitals.map(h=>h.beds),backgroundColor:'#0a2540'},{label:'ICU free',data:s.hospitals.map(h=>h.icu),backgroundColor:'#e11d48'}]}})});</script>{% endblock %}

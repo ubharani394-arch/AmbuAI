@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Home{% endblock %}{% block body %}
+<div class="banner">Medical emergency? Tap the red SOS button anywhere on this site, or call <a href="tel:108">108</a>.</div>
+<section class="hero"><div class="wrap"><div><h1>Quick Response. Better Care</h1>
+<p>An AI engine picks the nearest available ambulance, avoids slow routes and sends the patient to a hospital that has the beds and specialists they need.</p>
+<a class="btn" href="/request">Request Ambulance</a><a class="btn ghost" href="/track">Track Ambulance</a></div>
+<div class="pulse"><p><span class="live"></span><b>Live system status</b></p><div class="row"><div><div class="kpi" style="color:#fff" id="s1">-</div>ambulances free</div><div><div class="kpi" style="color:#fff" id="s2">-</div>hospital beds free</div><div><div class="kpi" style="color:#fff" id="s3">-</div>avg ETA (min)</div></div></div></div></section>
+<section class="sec"><div class="wrap"><h2>How it works</h2><div class="grid">
+<div class="card"><div class="ic">&#128205;</div><h3>1. Share location</h3><p>Fill the request form, or tap SOS. GPS finds you automatically.</p></div>
+<div class="card"><div class="ic">&#129302;</div><h3>2. AI picks the best match</h3><p>Distance, traffic, severity, specialty and free beds are scored together.</p></div>
+<div class="card"><div class="ic">&#128506;</div><h3>3. Track on the map</h3><p>Watch the ambulance and route to the hospital in real time.</p></div>
+<div class="card"><div class="ic">&#127973;</div><h3>4. Hospital is ready</h3><p>A bed is reserved before the patient arrives.</p></div></div></div></section>
+<section class="sec alt"><div class="wrap"><h2>Built for Indian emergencies</h2><div class="grid">
+<div class="card"><h3>Medical profile</h3><p>Blood group, allergies and conditions travel with every SOS.</p><a href="/dashboard">Set up profile</a></div>
+<div class="card"><h3>Blood bank availability</h3><p>Check units by blood group across hospitals.</p><a href="/hospitals#blood">View stock</a></div>
+<div class="card"><h3>Ayushman Bharat</h3><p>Verify PM-JAY cover and find empanelled hospitals.</p><a href="/request">Check eligibility</a></div></div></div></section>
+{% endblock %}{% block js %}<script>
+Promise.all([api('/api/ambulances'),api('/api/hospitals'),api('/api/stats')]).then(([a,h,s])=>{
+$('#s1').textContent=a.filter(x=>x.status=='Available').length;$('#s2').textContent=h.reduce((t,x)=>t+x.beds,0);$('#s3').textContent=s.avg_eta});</script>{% endblock %}

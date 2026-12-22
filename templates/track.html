@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}Track Ambulance{% endblock %}{% block body %}
+<section class="sec"><div class="wrap"><h1>Track ambulance</h1><div class="grid" style="grid-template-columns:2fr 1fr">
+<div id="map" class="map" style="height:520px"></div>
+<div class="card" id="info"><p>No active request found.</p><button class="btn" id="demo">Start a demo request</button><p class="mute">Or <a href="/request">create a request</a>.</p></div></div></div></section>
+<style>@media(max-width:800px){.wrap .grid{grid-template-columns:1fr!important}}</style>
+{% endblock %}{% block js %}<script>
+const id=new URLSearchParams(location.search).get('id')||localStorage.lastReq,map=L.map('map').setView(HYD,12);
+L.tileLayer(TILE,{attribution:'&copy; OpenStreetMap'}).addTo(map);
+const ic=e=>L.divIcon({html:`<div class="pin">${e}</div>`,className:'',iconSize:[34,34],iconAnchor:[17,30]});
+async function route(a,b){try{const j=await(await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`)).json();
+const c=j.routes[0].geometry.coordinates.map(p=>[p[1],p[0]]),s=Math.ceil(c.length/120);return c.filter((_,i)=>i%s==0||i==c.length-1)}
+catch{return Array.from({length:60},(_,i)=>[a[0]+(b[0]-a[0])*i/59,a[1]+(b[1]-a[1])*i/59])}}
+$('#demo').onclick=async()=>{try{const r=await api('/api/request','POST',{patient:'Demo Patient',phone:'9999999999',etype:'Cardiac',severity:4,lat:17.39+Math.random()*.06,lng:78.43+Math.random()*.08});
+location='/track?id='+r.id}catch(e){alert(e.message)}};
+async function start(r){const P=[r.lat,r.lng],A=[r.amb.lat,r.amb.lng],H=[r.hosp.lat,r.hosp.lng];
+L.marker(P,{icon:ic('&#128205;')}).addTo(map).bindPopup('Patient');L.marker(H,{icon:ic('&#127973;')}).addTo(map).bindPopup(r.hosp.name);
+const r1=await route(A,P),r2=await route(P,H);L.polyline(r1,{color:'#2563eb',weight:5}).addTo(map);L.polyline(r2,{color:'#e11d48',weight:5,dashArray:'8'}).addTo(map);
+map.fitBounds(L.polyline(r1.concat(r2)).getBounds().pad(.2));const m=L.marker(A,{icon:ic('&#128657;')}).addTo(map),path=r1.concat(r2);
+$('#info').innerHTML=`<h3>Request #${r.id}</h3><p><b>${r.amb.plate}</b> (${r.amb.type})<br>Driver ${r.amb.driver}<br>${r.amb.phone}</p><p>Patient: ${r.patient} &middot; ${r.etype}</p>
+<p>Hospital: <b>${r.hosp.name}</b></p><p class="kpi" id="eta"></p><p><span class="tag ok" id="st"></span></p><p class="ai">${r.reason}</p><p class="mute">Blue: ambulance to patient. Red: patient to hospital.</p>`;
+let i=0,total=r.eta*2;const t=setInterval(()=>{m.setLatLng(path[i]);$('#eta').textContent=Math.max(0,Math.round(total*(1-i/path.length)))+' min left';
+let s='En route to patient';if(i>=r1.length-1)s='Patient picked up, heading to hospital';
+if(i==r1.length-1)api(`/api/request/${r.id}/status`,'POST',{status:'Picked up'});
+if(++i>=path.length){clearInterval(t);s='Arrived at hospital';$('#eta').textContent='Arrived';api(`/api/request/${r.id}/status`,'POST',{status:'Completed'})}$('#st').textContent=s},180)}
+if(id)api('/api/request/'+id).then(start).catch(()=>{});</script>{% endblock %}

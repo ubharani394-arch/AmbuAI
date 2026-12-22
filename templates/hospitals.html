@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Hospitals{% endblock %}{% block body %}
+<section class="sec"><div class="wrap"><h1>Hospitals</h1><input id="q" placeholder="Search by name or specialty (e.g. Cardiology)" style="max-width:420px;margin-bottom:1rem">
+<div id="map" class="map" style="margin-bottom:1.2rem"></div><div class="grid" id="list"></div></div></section>
+<section class="sec alt" id="blood"><div class="wrap"><h2>Blood bank availability (units)</h2><label style="max-width:240px">Highlight blood group<select id="bg"></select></label><div class="tw card"><table id="bt"></table></div></div></section>
+{% endblock %}{% block js %}<script>
+const G=['A+','A-','B+','B-','O+','O-','AB+','AB-'];let H=[];let map=null;try{map=L.map('map').setView(HYD,12);L.tileLayer(TILE,{attribution:'&copy; OpenStreetMap'}).addTo(map)}catch(e){const m=document.getElementById('map');m.style.display='none'}
+$('#bg').innerHTML=G.map(g=>`<option>${g}</option>`).join('');
+function draw(){const q=$('#q').value.toLowerCase(),l=H.filter(h=>((h.name||'')+(h.specialties||'')+(h.facilities||'')).toLowerCase().includes(q));
+$('#list').innerHTML=l.map(h=>`<div class="card"><h3>${h.name}</h3><p class="mute">${h.address} &middot; ${h.phone}</p>
+<p>Beds free <b>${h.beds}</b><div class="bar"><i style="width:${Math.min(100,h.beds*2)}%"></i></div></p><p>ICU free <b>${h.icu}</b></p>
+<p>${(h.facilities||'').split(',').map(x=>`<span class="tag">${x}</span>`).join('')}</p><p>${(h.specialties||'').split(',').map(x=>`<span class="tag ok">${x}</span>`).join('')}${h.ayushman?'<span class="tag red">Ayushman empanelled</span>':''}</p></div>`).join('')||'<p>No hospitals match your search.</p>'}
+function blood(){const g=$('#bg').value;$('#bt').innerHTML='<tr><th>Hospital</th>'+G.map(x=>`<th>${x}</th>`).join('')+'</tr>'+H.map(h=>`<tr><td>${h.name}</td>`+G.map(x=>`<td style="${x==g?'background:#ffe3e9;font-weight:700':''}${(h.blood[x]||0)<3?';color:#e11d48':''}">${h.blood[x]??0}</td>`).join('')+'</tr>').join('')}
+api('/api/hospitals').then(d=>{H=d;draw();blood();if(map)try{H.forEach(h=>L.marker([h.lat,h.lng]).addTo(map).bindPopup(`<b>${h.name}</b><br>${h.beds} beds, ${h.icu} ICU`))}catch(e){}}).catch(e=>{$('#list').innerHTML='<p class="toast">Could not load hospitals: '+e.message+'</p>'});
+$('#q').oninput=draw;$('#bg').onchange=blood;</script>{% endblock %}

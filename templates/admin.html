@@ -1,0 +1,165 @@
+{% extends "base.html" %}{% block title %}Admin{% endblock %}{% block body %}
+<section class="sec"><div class="wrap"><h1>Admin dashboard</h1>
+<div id="alertbar" class="hide" role="alert" style="background:#d97706;color:#fff;padding:.75rem 1rem;border-radius:8px;margin-bottom:1rem;cursor:pointer;font-weight:600"></div>
+<button type="button" class="btn navy" id="en" style="margin-bottom:1rem">Enable alert sound &amp; notifications</button><div class="grid" id="k" style="margin-bottom:1.5rem"></div>
+<div class="tabs"><button class="on" data-t="requests">Emergency requests</button><button data-t="ambulances">Ambulances</button><button data-t="hospitals">Hospitals</button></div>
+<div class="tw card"><div id="requests"></div><div id="ambulances" class="hide"></div><div id="hospitals" class="hide"></div></div></div></section>
+{% endblock %}{% block js %}<script>
+const ST=['Pending','Dispatched','Picked up','Completed','Cancelled','Rejected'],AS=['Available','Dispatched','Maintenance'];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sel=(o,v,fn)=>`<select onchange="(v=>${fn})(this.value)">${o.map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('')}</select>`;
+const patch=(k,i,b)=>api(`/api/admin/${k}/${i}`,'PATCH',b).then(load).catch(e=>alert(e.message));
+const del=(k,i)=>confirm('Delete this record?')&&api(`/api/admin/${k}/${i}`,'DELETE').then(load).catch(e=>alert(e.message));
+const reject=i=>confirm('Reject this request? The reserved ambulance will be released.')&&patch('requests',i,{status:'Rejected'});
+const show=(u,k)=>modal(k==='video'?`<video src="${u}" controls autoplay style="max-width:100%;max-height:70vh"></video>`:`<img src="${u}" alt="Scene photo" style="max-width:100%;max-height:70vh">`);
+async function add(k,ids){const b={};ids.forEach(x=>b[x]=$('#'+k[0]+'_'+x).value);try{await api('/api/admin/'+k,'POST',b);load()}catch(e){alert(e.message)}}
+
+const MEDIA={};
+const ACOL={'Likely Genuine':'#15803d','Possibly AI-Generated':'#b91c1c','Uncertain \u2013 Manual Verification Required':'#d97706','Analysing':'#6b7280'};
+function thumbs(m){
+  if(!m||!m.length)return '<p class="mute" style="font-size:.85rem">No photos or videos attached.</p>';
+  return '<div style="display:flex;flex-wrap:wrap;gap:.6rem;margin:.5rem 0">'+m.map(x=>{
+    if(x.id)MEDIA[x.id]=x;
+    const box='position:relative;width:84px;height:84px;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;padding:0;border:0';
+    const isImg=x.kind!=='video';
+    const inner=!isImg
+      ?`<video src="${x.url}#t=0.1" preload="metadata" muted style="width:100%;height:100%;object-fit:cover"></video><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.6rem;text-shadow:0 0 4px #000">&#9654;</span>`
+      :`<img src="${x.url}" alt="Scene photo" style="width:100%;height:100%;object-fit:cover">`;
+    const click=isImg&&x.id?`openMedia(${x.id})`:`show('${x.url}','${x.kind}')`;
+    const a=x.ai,cap=!isImg?'':a?`<div style="font-size:.72rem;line-height:1.2;margin-top:.2rem;font-weight:600;color:${ACOL[a.label]||'#6b7280'}">${esc(a.label==='Analysing'?'Checking photo...':a.label)}</div>`:'';
+    const rv=x.review?`<div style="font-size:.7rem;margin-top:.1rem">Staff: ${esc(x.review.result)}</div>`:'';
+    return `<div style="width:104px"><button type="button" style="${box}" onclick="${click}" aria-label="Open ${x.kind}">${inner}</button>${cap}${rv}</div>`}).join('')+'</div>';
+}
+function openMedia(id){
+  const x=MEDIA[id];if(!x)return;const a=x.ai||{label:'Analysing'};
+  const pct=a.score==null?'not available':Math.round(a.score*100)+'%';
+  const rv=x.review
+    ?`<p style="margin:.5rem 0"><b>Staff review: ${esc(x.review.result)}</b> by ${esc(x.review.by||'staff')} <span class="mute">${esc(x.review.at||'')}</span>${x.review.note?`<br>${esc(x.review.note)}`:''}</p>`:'';
+  modal(`<img src="${x.url}" alt="Uploaded scene photo" style="max-width:100%;max-height:50vh;display:block;margin:0 auto .6rem">
+    <p style="margin:.3rem 0"><b>Photo authenticity check</b> <span class="mute">(AI estimate, not proof)</span></p>
+    <p style="margin:.3rem 0;font-weight:700;color:${ACOL[a.label]||'#6b7280'}">${esc(a.label)}</p>
+    <p style="margin:.3rem 0;font-size:.9rem">AI-generated likelihood: <b>${pct}</b>${a.provider?` <span class="mute">(${esc(a.provider)}${a.at?', '+esc(a.at):''})</span>`:''}</p>
+    ${a.note?`<p style="margin:.3rem 0;font-size:.9rem">${esc(a.note)}</p>`:''}
+    <p class="mute" style="font-size:.8rem;margin:.3rem 0">Detection tools can be wrong in both directions. Use this as a hint only. It does not delay or change the ambulance, so judge the photo together with the call and the other details.</p>
+    ${rv}
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0"><button class="btn navy" onclick="reviewMedia(${id},'Confirmed genuine')">Confirm genuine</button><button class="btn navy" onclick="reviewMedia(${id},'Suspected fake')">Flag as suspected fake</button><button class="btn navy" onclick="rerunMedia(${id})">Re-run check</button></div>`);
+}
+async function reviewMedia(id,result){
+  const note=prompt(`Mark this photo as "${result}". Optional note:`,'');if(note===null)return;
+  try{await api(`/api/media/${id}/review`,'POST',{result,note});closeModal();load()}catch(e){alert(e.message)}
+}
+async function rerunMedia(id){
+  try{await api(`/api/media/${id}/analyse`,'POST',{});closeModal();setTimeout(load,2500)}catch(e){alert(e.message)}
+}
+function photoWarn(r){
+  const f=(r.media||[]).filter(x=>x.ai&&x.ai.label!=='Likely Genuine'&&x.ai.label!=='Analysing'&&!x.review);
+  return f.length?`<p style="margin:.4rem 0;color:#b45309;font-weight:600;font-size:.9rem">&#9888; ${f.length} photo${f.length>1?'s need':' needs'} a manual check (open the photo to review).</p>`:'';
+}
+const CALLS=['Answered - real emergency','Answered - safe, pressed by mistake','No answer','Wrong number / unreachable'];
+const VCOL={'Genuine':'#15803d','Suspicious':'#b91c1c','Pending Verification':'#d97706'};
+const standDown=i=>api(`/api/admin/requests/${i}`,'PATCH',{status:'Cancelled'});
+async function logCall(i){
+  const result=$('#cr'+i).value,note=prompt(`Log call for request #${i}: "${result}". Optional note:`,'');if(note===null)return;
+  try{
+    await api(`/api/request/${i}/call`,'POST',{result,note});
+    if(result.indexOf('Answered - safe')===0&&confirm('The patient says it was a mistake. Stand down the ambulance? (status becomes Cancelled and the ambulance is freed)'))await standDown(i);
+    load();
+  }catch(e){alert(e.message)}
+}
+async function setVerify(i,status){
+  const note=prompt(`Set request #${i} to "${status}". Optional note:`,'');if(note===null)return;
+  try{
+    await api(`/api/request/${i}/verify`,'POST',{status,note});
+    if(status==='Suspicious'&&confirm('Also stand down the ambulance? (status becomes Cancelled and the ambulance is freed)'))await standDown(i);
+    load();
+  }catch(e){alert(e.message)}
+}
+function dupBlock(r){
+  if(!r.sos||!r.dup_count)return '';
+  return `<p style="margin:.5rem 0;padding:.5rem .6rem;border:1px solid #b91c1c;border-radius:8px;color:#b91c1c;font-weight:600;font-size:.9rem">&#9888; Repeated SOS: ${r.dup_count} earlier SOS from the same person/device in the last 30 minutes. Call the patient to confirm before standing down the ambulance.</p>`;
+}
+function callBlock(r){
+  if(!r.sos)return '';
+  const vs=r.verify||'Pending Verification',vc=VCOL[vs];
+  const gps=r.gps_note==null?'<span class="mute">GPS: not checked</span>':r.gps_ok?`<span style="color:#15803d">&#10004; GPS: ${esc(r.gps_note)}</span>`:`<span style="color:#b91c1c">&#9888; GPS: ${esc(r.gps_note)}</span>`;
+  const ans=r.confirm==='Confirmed'?'Patient confirmed the emergency':r.confirm==='Cancelled'?'Patient pressed Cancel Request (ambulance stays until staff confirm by phone)':'Waiting for patient confirmation';
+  const tel=r.phone?`<a class="btn navy" href="tel:${esc(r.phone)}">Call patient ${esc(r.phone)}</a>`:'<span class="mute">No phone number</span>';
+  const last=r.call_result?`<p style="margin:.4rem 0">Last call: <b>${esc(r.call_result)}</b> by ${esc(r.call_by||'staff')} <span class="mute">${esc(r.call_at||'')}</span>${r.call_note?`<br>${esc(r.call_note)}`:''}</p>`:'';
+  const who=r.verify?`<span class="mute" style="font-size:.8rem"> by ${esc(r.verify_by||'staff')} ${esc(r.verify_at||'')}</span>`:'';
+  return `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:.6rem;margin:.5rem 0">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><b>Emergency verification</b><b style="color:${vc}">${esc(vs)}</b></div>${who}
+    <p style="margin:.3rem 0;font-size:.85rem">${gps}</p>
+    <p class="mute" style="font-size:.85rem;margin:.3rem 0">${ans}<br>Emergency contact: ${r.contact_note?esc(r.contact_note):'not recorded'}</p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">${tel}</div>${last}
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem"><select id="cr${r.id}">${CALLS.map(x=>`<option>${x}</option>`).join('')}</select><button class="btn navy" onclick="logCall(${r.id})">Log call</button></div>
+    <p class="mute" style="font-size:.8rem;margin:.3rem 0">Logging "real emergency" marks it Genuine. Logging "safe, pressed by mistake" marks it Suspicious. "No answer" leaves it Pending, so a request is never dismissed just because nobody picked up.</p>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn navy" onclick="setVerify(${r.id},'Genuine')">Mark Genuine</button><button class="btn navy" onclick="setVerify(${r.id},'Suspicious')">Mark Suspicious</button><button class="btn navy" onclick="setVerify(${r.id},'Pending Verification')">Reset to Pending</button></div></div>`;
+}
+function reqCard(r){
+  const pend=r.status==='Pending';
+  const actions=pend
+    ?`<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem"><button class="btn" onclick="patch('requests',${r.id},{status:'Dispatched'})">Verify &amp; dispatch</button><button class="btn navy" onclick="reject(${r.id})">Reject</button></div>`
+    :`<div style="margin-top:.75rem">Status: ${sel(ST,r.status,`patch('requests',${r.id},{status:v})`)}</div>`;
+  return `<div class="card" style="border-left:4px solid ${pend?'#d97706':(r.sos&&(r.dup_count||r.verify==='Suspicious'||r.gps_ok===false))?'#b91c1c':'transparent'}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem"><strong>#${r.id} ${esc(r.patient)}</strong><span>${r.sos?'<span class="tag red">SOS</span> ':''}${pend?'<span class="tag red">Awaiting verification</span>':esc(r.status)}</span></div>
+    <p class="mute" style="font-size:.85rem;margin:.25rem 0">${esc(r.created)}</p>
+    <p style="margin:.25rem 0">Age ${r.age||'-'} &middot; Phone ${r.phone?`<a href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`:'-'}</p>
+    <p style="margin:.25rem 0">${esc(r.etype)} &middot; Severity ${r.sev}/5</p>
+    ${r.insurance?`<p style="margin:.25rem 0">Insurance / Ayushman: ${esc(r.insurance)}</p>`:''}
+    ${r.note?`<p style="margin:.25rem 0">Notes: ${esc(r.note)}</p>`:''}
+    <p class="mute" style="font-size:.85rem;margin:.25rem 0">Ambulance ${esc(r.amb)} &rarr; ${esc(r.hosp)} &middot; ETA ${r.eta} min</p>
+    <p style="margin:.25rem 0"><a href="https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=16/${r.lat}/${r.lng}" target="_blank" rel="noopener">View pickup location</a></p>
+    ${dupBlock(r)}${callBlock(r)}${photoWarn(r)}${thumbs(r.media)}${actions}</div>`;
+}
+
+let lastId=null,actx=null;
+function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=880;g.gain.value=.2;o.start();o.stop(actx.currentTime+.4)}catch(e){}}
+$('#en').onclick=()=>{beep();if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();$('#en').classList.add('hide')};
+$('#alertbar').onclick=()=>{$('#alertbar').classList.add('hide');document.querySelectorAll('.tabs button')[0].click();window.scrollTo({top:$('#requests').offsetTop-80,behavior:'smooth'})};
+document.addEventListener('click',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}});
+function alertNew(list){
+  const sos=list.some(r=>r.sos),n=list.length;
+  const b=$('#alertbar');b.style.background=sos?'#b91c1c':'#d97706';
+  b.textContent=sos?`SOS ALERT: ${n} new emergency request${n>1?'s':''}. Click to review.`:`${n} new request${n>1?'s':''} awaiting verification. Click to review.`;
+  b.classList.remove('hide');
+  beep();setTimeout(beep,500);if(sos)setTimeout(beep,1000);
+  if('Notification' in window&&Notification.permission==='granted'){try{new Notification(sos?'SOS alert':'New ambulance request',{body:sos?'A patient pressed SOS':'Awaiting your verification'})}catch(e){}}
+}
+function checkNew(rq){
+  const n=rq.filter(r=>r.status==='Pending').length;
+  const p=$('#pend');if(p)p.textContent=n;
+  document.title=(n?`(${n}) `:'')+'Admin';
+  const maxId=rq.reduce((m,r)=>Math.max(m,r.id),0);
+  if(lastId!==null){const fresh=rq.filter(r=>r.id>lastId&&(r.status==='Pending'||r.sos));if(fresh.length)alertNew(fresh)}
+  if(n===0&&!rq.some(r=>r.id>(lastId||0)))$('#alertbar').classList.add('hide');
+  lastId=maxId;
+}
+function renderReq(rq){
+  const rank=r=>r.status==='Pending'?2:(r.sos&&r.dup_count)?1:0;
+  const sorted=[...rq].sort((a,b)=>rank(b)-rank(a));
+  $('#requests').innerHTML=sorted.length
+    ?'<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">'+sorted.map(reqCard).join('')+'</div>'
+    :'<p>No requests yet.</p>';
+}
+
+async function load(){let rq,am,hs,st;try{[rq,am,hs,st]=await Promise.all([api('/api/requests'),api('/api/ambulances'),api('/api/hospitals'),api('/api/stats')])}catch(e){$('#k').innerHTML='<p class="toast">Could not load admin data: '+e.message+'</p>';return}
+$('#k').innerHTML=[['Awaiting verification','<span id="pend">0</span>'],['Total requests',st.total],['Ambulances free',st.ambulances.Available||0],['Beds free',hs.reduce((t,h)=>t+h.beds,0)],['SOS alerts',st.sos]].map(([a,b])=>`<div class="card"><div class="kpi">${b}</div>${a}</div>`).join('');
+renderReq(rq);checkNew(rq);
+$('#ambulances').innerHTML='<table><tr><th>Plate</th><th>Driver</th><th>Type</th><th>Status</th><th></th></tr>'+am.map(a=>`<tr><td>${a.plate}</td><td>${a.driver}</td><td>${a.type}</td><td>${sel(AS,a.status,`patch('ambulances',${a.id},{status:v})`)}</td><td><button onclick="del('ambulances',${a.id})">Delete</button></td></tr>`).join('')+
+`<tr><td><input id="a_plate" placeholder="Plate"></td><td><input id="a_driver" placeholder="Driver"></td><td><select id="a_type"><option>BLS</option><option>ALS</option></select></td><td><input id="a_lat" value="17.41"> <input id="a_lng" value="78.47"></td><td><button class="btn" onclick="add('ambulances',['plate','driver','type','lat','lng'])">Add</button></td></tr></table>`;
+$('#hospitals').innerHTML='<table><tr><th>Hospital</th><th>Beds</th><th>ICU</th><th></th></tr>'+(hs.length?'':'<tr><td colspan="4">No hospitals yet.</td></tr>')+hs.map(h=>`<tr><td>${h.name}</td><td><input type="number" id="b${h.id}" value="${h.beds}"></td><td><input type="number" id="i${h.id}" value="${h.icu}"></td><td><button class="btn navy" onclick="patch('hospitals',${h.id},{beds:+$('#b${h.id}').value,icu:+$('#i${h.id}').value})">Save</button> <button onclick="del('hospitals',${h.id})">Delete</button></td></tr>`).join('')+
+`<tr><td><input id="h_name" placeholder="New hospital name"> <input id="h_address" placeholder="Address"></td><td><input id="h_beds" value="20"></td><td><input id="h_icu" value="4"></td><td><input id="h_lat" value="17.4"> <input id="h_lng" value="78.47"> <button class="btn" onclick="add('hospitals',['name','address','beds','icu','lat','lng'])">Add</button></td></tr></table>`}
+
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));['requests','ambulances','hospitals'].forEach(t=>$('#'+t).classList.toggle('hide',t!=b.dataset.t))});
+
+/* check for new emergencies every 5 s (any tab); re-draw the list only when it is visible */
+setInterval(async()=>{
+  try{
+    const rq=await api('/api/requests');checkNew(rq);
+    if($('#requests').classList.contains('hide'))return;
+    if(document.activeElement&&document.activeElement.tagName==='SELECT')return;
+    renderReq(rq);
+  }catch(e){}
+},5000);
+
+loadMe().then(u=>{if(!u||u.role=='patient')return location='/auth';load()});</script>{% endblock %}

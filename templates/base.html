@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %} | AmbuAI</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
+<header class="nav"><a class="brand" href="/">&#128657; Ambu<b>AI</b></a><button id="burger" aria-label="Menu">&#9776;</button>
+<nav id="menu">{% for u, n in [('/','Home'),('/about','About'),('/services','Services'),('/request','Request Ambulance'),('/track','Track'),('/hospitals','Hospitals'),('/dashboard','Dashboard'),('/admin','Admin'),('/reports','Reports')] %}<a href="{{ u }}" class="{{ 'on' if request.path == u }}">{{ n }}</a>{% endfor %}<span id="authlinks"></span></nav></header>
+<main>{% block body %}{% endblock %}</main>
+<footer>AI-Based Emergency Ambulance Routing and Hospital Coordination System &middot; B.Tech Final Year Project &middot; Emergency helpline in India: 108</footer>
+<button id="sos" aria-label="One tap SOS">SOS</button><div id="modal" class="modal"><div class="box" id="mbox"></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='sos_followup.js') }}"></script>
+<script src="{{ url_for('static', filename='hospital_search.js') }}"></script>
+{% block js %}{% endblock %}</body></html>

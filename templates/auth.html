@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Login{% endblock %}{% block body %}
+<section class="sec"><div class="wrap" style="max-width:480px"><div class="tabs"><button class="on" id="t1">Login</button><button id="t2">Register</button></div>
+<form id="lf" class="card"><label>I am a<select name="role"><option value="patient">Patient</option><option value="hospital">Hospital staff</option><option value="admin">Admin</option></select></label>
+<label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><button class="btn">Login</button><p class="toast" id="e1"></p>
+</form>
+<form id="rf" class="card hide"><label>Register as<select name="role"><option value="patient">Patient</option><option value="hospital">Hospital staff</option></select></label>
+<label>Full name<input name="name" required></label><label>Phone<input name="phone" type="tel"></label><label>Email<input name="email" type="email" required></label>
+<label>Password<input name="password" type="password" minlength="6" required></label><button class="btn">Create account</button><p class="toast" id="e2"></p></form></div></section>
+{% endblock %}{% block js %}<script>
+const go=r=>location=r=='patient'?'/dashboard':'/admin';
+$('#t1').onclick=()=>{lf.classList.remove('hide');rf.classList.add('hide');t1.classList.add('on');t2.classList.remove('on')};
+$('#t2').onclick=()=>{rf.classList.remove('hide');lf.classList.add('hide');t2.classList.add('on');t1.classList.remove('on')};
+[['lf','/api/login','e1'],['rf','/api/register','e2']].forEach(([f,u,e])=>{$('#'+f).onsubmit=async ev=>{ev.preventDefault();
+try{go((await api(u,'POST',Object.fromEntries(new FormData(ev.target)))).role)}catch(x){$('#'+e).textContent=x.message}}});</script>{% endblock %}

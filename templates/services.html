@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Services{% endblock %}{% block body %}
+<section class="sec"><div class="wrap"><h1>Services</h1><div class="grid">
+<div class="card"><div class="ic">&#128657;</div><h3>Ambulance booking</h3><p>Request BLS or ALS ambulances with patient details and GPS location.</p><a href="/request">Book now</a></div>
+<div class="card"><div class="ic">&#129302;</div><h3>AI route optimization</h3><p>Traffic-aware ETA and hospital recommendation for every request.</p><a href="/request">Try it</a></div>
+<div class="card"><div class="ic">&#128506;</div><h3>Live tracking</h3><p>Follow the ambulance on an interactive OpenStreetMap route.</p><a href="/track">Open tracker</a></div>
+<div class="card"><div class="ic">&#127973;</div><h3>Hospital coordination</h3><p>Beds, ICU and specialties update as ambulances are dispatched.</p><a href="/hospitals">See hospitals</a></div>
+<div class="card"><div class="ic">&#127384;</div><h3>One tap SOS</h3><p>The red button sends your location and medical profile instantly.</p></div>
+<div class="card"><div class="ic">&#129704;</div><h3>Blood bank</h3><p>Live units by blood group at each hospital.</p><a href="/hospitals#blood">Check stock</a></div>
+<div class="card"><div class="ic">&#128220;</div><h3>Insurance and Ayushman Bharat</h3><p>Verify PM-JAY cover and attach insurance to a request.</p><a href="/request">Verify</a></div>
+<div class="card"><div class="ic">&#128100;</div><h3>Medical profile</h3><p>Save details once, share them with responders when it matters.</p><a href="/dashboard">My profile</a></div></div></div></section>
+{% endblock %}
